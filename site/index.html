@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurant Automation — n8n workflows for busy restaurants</title>
+<meta name="description" content="Two n8n workflows that auto-file invoices from Gmail to Google Drive, and email a daily sales dashboard from Toast POS.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <span class="tag">Built with n8n</span>
+      <h1>Restaurant Automation</h1>
+      <p class="lede">
+        Two small robots that do a restaurant manager's most boring
+        paperwork — filing invoices and emailing a daily sales report —
+        automatically, every day, forever.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="https://github.com/" target="_blank" rel="noopener">View on GitHub</a>
+        <a class="btn ghost" href="#how-it-works">See how it works</a>
+      </div>
+    </header>
+
+    <section id="story">
+      <h2>The problem this solves</h2>
+      <p class="sub">A simple story, no jargon.</p>
+      <p>
+        Meet Raj, who owns a restaurant. Every day, invoices and receipts
+        land in his inbox as PDF attachments that someone has to manually
+        sort and save. And every evening, nobody actually checks the POS
+        dashboard to see how the day went. Both of those chores are now
+        fully automated.
+      </p>
+    </section>
+
+    <section id="how-it-works">
+      <h2>How it works</h2>
+      <p class="sub">Two independent workflows, running on their own schedules.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="num">Workflow 1</div>
+          <h3>Gmail → Google Drive</h3>
+          <p>
+            Every 15 minutes, checks the inbox for new attachments,
+            figures out if it's an invoice or a receipt, renames it, and
+            files it in the right Google Drive folder. Logs everything to
+            a sheet so nothing is ever filed twice.
+          </p>
+          <a href="../docs/WF1-Gmail-to-Drive.md">Read the full breakdown →</a>
+        </div>
+        <div class="card">
+          <div class="num">Workflow 2</div>
+          <h3>Toast POS → Daily Email Dashboard</h3>
+          <p>
+            Once a day, logs into the POS system, pulls every order,
+            calculates totals and best-sellers, and emails a clean HTML
+            report to the manager — no dashboard login required.
+          </p>
+          <a href="../docs/WF2-Toast-POS-Dashboard.md">Read the full breakdown →</a>
+        </div>
+        <div class="card">
+          <div class="num">Bonus</div>
+          <h3>Mock Toast POS API</h3>
+          <p>
+            A fake, realistic Toast API built entirely in n8n, so you can
+            test Workflow 2 right away — no real POS account needed.
+          </p>
+          <a href="../docs/WF-Mock-Toast-API.md">Read the full breakdown →</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>Architecture</h2>
+      <p class="sub">Everything runs inside n8n; Google Sheets is the shared audit log.</p>
+      <div class="flow">Gmail Inbox ──▶ WF1 (classify, dedupe, upload) ──▶ Google Drive + Sheet log
+
+Toast POS API ──▶ WF2 (auth, fetch, build report) ──▶ Email + Sheet log</div>
+    </section>
+
+    <section id="deploy">
+      <h2>Where does this actually run?</h2>
+      <p class="sub">Read this before you go looking for a "Deploy to Netlify" button for the automations.</p>
+      <div class="note">
+        <strong>Heads up:</strong> the automations themselves are <code>n8n</code>
+        workflows — they need an n8n instance (n8n Cloud or self-hosted)
+        to run schedules, OAuth logins, and API polling. Netlify only
+        hosts static sites, so it's used here for this documentation
+        homepage — not for running the workflows.
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        Full setup instructions are in the project
+        <a href="../README.md">README</a>. Workflow files live in
+        <code>/workflows</code>, detailed docs in <code>/docs</code>.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

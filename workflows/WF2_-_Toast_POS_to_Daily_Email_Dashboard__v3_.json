@@ -1,0 +1,1414 @@
+{
+  "name": "WF2 - Toast POS to Daily Email Dashboard (v3)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "05153095-6a5b-430c-92a1-6e27512d6893",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1664,
+        112
+      ],
+      "notes": "Set the exact daily time and timezone with the client, then adjust this rule and the workflow timezone."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "toastApiBaseUrl",
+              "value": "https://lastsmash.app.n8n.cloud/webhook/mock-toast",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "toastRestaurantGuid",
+              "value": "demo-restaurant-001",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "toastLocationName",
+              "value": "Demo Restaurant",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "orderWindowHoursAhead",
+              "value": 24,
+              "type": "number"
+            },
+            {
+              "id": "c5",
+              "name": "recipientsRaw",
+              "value": "yashshinde.sae.comp@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "emailSubjectTemplate",
+              "value": "Daily Order Dashboard - {date}",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "includeCustomerInfo",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "c8",
+              "name": "includePickupDelivery",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c914e577-70ef-49ca-ad2e-59362d5164ae",
+      "name": "WF2 Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -1440,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.toastApiBaseUrl }}/authentication/v1/authentication/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ userAccessType: \"TOAST_MACHINE_CLIENT\" }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "91cef3b2-937c-413e-a1a6-237a9dace2a4",
+      "name": "Toast Authentication",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -1232,
+        112
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Pointing at the Mock Toast API (no auth). For real Toast, set authentication to the Toast API credential and verify the response shape."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "af1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "af2",
+              "name": "report_date",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "af3",
+              "name": "order_count",
+              "value": "0",
+              "type": "string"
+            },
+            {
+              "id": "af4",
+              "name": "recipients",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "af5",
+              "name": "status",
+              "value": "FAILED_TOAST_AUTH",
+              "type": "string"
+            },
+            {
+              "id": "af6",
+              "name": "error_message",
+              "value": "={{ ($json[\"error\"] || {}).message || \"Toast authentication failed — verify credentials/permissions.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "25587505-fa41-41e3-9a63-706e7096ee15",
+      "name": "Build Auth-Fail Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -848,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WF2_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "report_date",
+              "displayName": "report_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "order_count",
+              "displayName": "order_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "recipients",
+              "displayName": "recipients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "6986d794-7818-4ebd-bca6-0e74ceba3fbd",
+      "name": "Log Auth Fail",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -624,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1",
+              "leftValue": "={{ $json.token.accessToken }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f7bcae-fe01-466f-85d5-fa83dce3f1d7",
+      "name": "Auth Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1024,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"WF2 Configuration\").item.json.toastApiBaseUrl }}/orders/v2/orders",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "startDate",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "name": "endDate",
+              "value": "={{ $now.plus({ hours: $(\"WF2 Configuration\").item.json.orderWindowHoursAhead }).toISO() }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Toast Authentication\").item.json.token.accessToken }}"
+            },
+            {
+              "name": "Toast-Restaurant-External-ID",
+              "value": "={{ $(\"WF2 Configuration\").item.json.toastRestaurantGuid }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "8d1a6f72-a5d3-48e2-b67d-f840665cd98c",
+      "name": "Get Scheduled Orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -752,
+        64
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Confirm the real Toast endpoint for future/scheduled orders and its pagination before production."
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputs = $input.all().map(i => i.json);\nlet orders = [];\nlet isValid = true;\nlet validationError = \"\";\n\nif (inputs.length > 1) {\n  orders = inputs;\n} else {\n  const raw = inputs[0] || {};\n  if (Array.isArray(raw)) orders = raw;\n  else if (Array.isArray(raw.orders)) orders = raw.orders;\n  else if (raw.error) { isValid = false; validationError = \"Toast API returned an error: \" + JSON.stringify(raw.error); }\n  else if (Object.keys(raw).length === 0) orders = [];\n  else { isValid = false; validationError = \"Unexpected Toast API response shape.\"; }\n}\n\nreturn [{ json: { isValid, validationError, orderCount: orders.length, orders } }];"
+      },
+      "id": "b7d9c955-accd-4e7b-a236-c6116dbc7605",
+      "name": "Validate Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "v1",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2cd53c82-9cd1-4aed-90e1-951fd48d7ae2",
+      "name": "Response Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -256,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $(\"WF2 Configuration\").first().json;\nconst raw = $input.first().json.orders || [];\n\nfunction esc(v) {\n  if (v === undefined || v === null || v === \"\") return \"\\u2014\";\n  return String(v).replace(/[&<>\"\\']/g, s => ({ \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" }[s]));\n}\n\n// filter out deleted / voided orders\nconst orders = raw.filter(o => o && o.deleted !== true && o.voided !== true).map(o => {\n  const itemCount = (o.checks || []).reduce((s, c) => s + ((c.selections || []).length), 0);\n  const totalAmount = (o.checks || []).reduce((s, c) => s + (c.totalAmount || 0), 0);\n  const row = {\n    orderDateTime: o.openedDate || o.createdDate || \"Unknown\",\n    orderType: o.diningOption || o.orderType || \"Unknown\",\n    status: o.voided ? \"VOIDED\" : (o.approvalStatus || \"Unknown\"),\n    location: cfg.toastLocationName || \"Unknown\",\n    itemCount: itemCount,\n    totalAmount: totalAmount,\n  };\n  if (cfg.includeCustomerInfo && o.customer) row.customerName = ((o.customer.firstName || \"\") + \" \" + (o.customer.lastName || \"\")).trim();\n  if (cfg.includePickupDelivery) row.fulfillment = o.deliveryInfo ? \"Delivery\" : (o.curbsidePickupInfo ? \"Curbside\" : (o.diningOption || \"\"));\n  return row;\n});\n\nconst rows = orders.map(o => \"<tr>\" +\n  \"<td style=\\\"padding:8px;border-bottom:1px solid #e5e5e5;\\\">\" + esc(o.orderDateTime) + \"</td>\" +\n  \"<td style=\\\"padding:8px;border-bottom:1px solid #e5e5e5;\\\">\" + esc(o.orderType) + \"</td>\" +\n  \"<td style=\\\"padding:8px;border-bottom:1px solid #e5e5e5;\\\">\" + esc(o.status) + \"</td>\" +\n  \"<td style=\\\"padding:8px;border-bottom:1px solid #e5e5e5;\\\">\" + esc(o.itemCount) + \"</td>\" +\n  \"<td style=\\\"padding:8px;border-bottom:1px solid #e5e5e5;\\\">$\" + Number(o.totalAmount).toFixed(2) + \"</td>\" +\n  \"</tr>\").join(\"\");\n\nconst body = orders.length === 0\n  ? \"<p style=\\\"color:#666;font-size:14px;\\\">No scheduled orders found for this reporting period.</p>\"\n  : \"<table style=\\\"width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;\\\"><thead><tr style=\\\"background:#f5f5f5;text-align:left;\\\"><th style=\\\"padding:8px;border-bottom:2px solid #ddd;\\\">Date/Time</th><th style=\\\"padding:8px;border-bottom:2px solid #ddd;\\\">Type</th><th style=\\\"padding:8px;border-bottom:2px solid #ddd;\\\">Status</th><th style=\\\"padding:8px;border-bottom:2px solid #ddd;\\\">Items</th><th style=\\\"padding:8px;border-bottom:2px solid #ddd;\\\">Total</th></tr></thead><tbody>\" + rows + \"</tbody></table>\";\n\nconst reportDate = new Date().toISOString().slice(0, 10);\nconst total = orders.reduce((s, o) => s + (o.totalAmount || 0), 0);\nconst html = \"<!DOCTYPE html><html><body style=\\\"margin:0;padding:0;background:#f0f0f0;\\\"><div style=\\\"max-width:640px;margin:0 auto;padding:24px;font-family:Arial,sans-serif;\\\"><div style=\\\"background:#fff;border-radius:8px;padding:24px;\\\"><h2 style=\\\"margin:0 0 4px 0;color:#222;\\\">Daily Order Dashboard</h2><p style=\\\"margin:0 0 20px 0;color:#666;font-size:14px;\\\">\" + esc(reportDate) + \" &middot; \" + esc(cfg.toastLocationName) + \"</p><p style=\\\"margin:0 0 16px 0;font-size:14px;color:#333;\\\"><strong>\" + orders.length + \"</strong> order(s) &middot; total $\" + total.toFixed(2) + \"</p>\" + body + \"<p style=\\\"margin-top:24px;font-size:12px;color:#999;\\\">Automated report.</p></div></div></body></html>\";\n\nconst recipients = String(cfg.recipientsRaw || \"\").split(\",\").map(s => s.trim()).filter(Boolean);\nconst subject = String(cfg.emailSubjectTemplate || \"Daily Order Dashboard - {date}\").replace(\"{date}\", reportDate);\n\nreturn [{ json: { subject, html, recipients, recipientsCsv: recipients.join(\", \"), orderCount: orders.length, reportDate } }];"
+      },
+      "id": "ebc41ad3-3b96-4a6d-bc16-72b48772a879",
+      "name": "Build Email Dashboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "r1",
+              "leftValue": "={{ $json.recipients.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0331c03a-0e6f-40bc-bf05-d5e6d7dc8bac",
+      "name": "Recipients Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        -272
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.recipientsCsv }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "952585e4-df65-4e3f-826b-9319a37cf2b7",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        -352
+      ],
+      "webhookId": "3105fcf4-5dbb-4339-8865-847c316e691b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "bM60U4haSryvYP9Y",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "report_date",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.reportDate }}",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "order_count",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.orderCount }}",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "recipients",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.recipientsCsv }}",
+              "type": "string"
+            },
+            {
+              "id": "s5",
+              "name": "status",
+              "value": "SUCCESS",
+              "type": "string"
+            },
+            {
+              "id": "s6",
+              "name": "error_message",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "53d710e8-9939-4f35-ad8e-dd23937bc398",
+      "name": "Build Success Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        832,
+        -432
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WF2_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "report_date",
+              "displayName": "report_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "order_count",
+              "displayName": "order_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "recipients",
+              "displayName": "recipients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "fe45350d-ac3a-4644-a6ac-8f902360102a",
+      "name": "Log Success",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1424,
+        -416
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ef1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "ef2",
+              "name": "report_date",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.reportDate }}",
+              "type": "string"
+            },
+            {
+              "id": "ef3",
+              "name": "order_count",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.orderCount }}",
+              "type": "string"
+            },
+            {
+              "id": "ef4",
+              "name": "recipients",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.recipientsCsv }}",
+              "type": "string"
+            },
+            {
+              "id": "ef5",
+              "name": "status",
+              "value": "FAILED_EMAIL_DELIVERY",
+              "type": "string"
+            },
+            {
+              "id": "ef6",
+              "name": "error_message",
+              "value": "={{ ($json[\"error\"] || {}).message || \"Email send failed.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "884455eb-637a-4f96-adaf-fe543992d9f2",
+      "name": "Build Email-Fail Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        976,
+        -272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WF2_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "report_date",
+              "displayName": "report_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "order_count",
+              "displayName": "order_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "recipients",
+              "displayName": "recipients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "5f1c9451-f047-4a9c-80e1-06cb2f4f489b",
+      "name": "Log Email Fail",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1376,
+        -208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "nr1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "nr2",
+              "name": "report_date",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.reportDate }}",
+              "type": "string"
+            },
+            {
+              "id": "nr3",
+              "name": "order_count",
+              "value": "={{ $(\"Build Email Dashboard\").item.json.orderCount }}",
+              "type": "string"
+            },
+            {
+              "id": "nr4",
+              "name": "recipients",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "nr5",
+              "name": "status",
+              "value": "SKIPPED_NO_RECIPIENTS",
+              "type": "string"
+            },
+            {
+              "id": "nr6",
+              "name": "error_message",
+              "value": "No recipients configured — set config.recipientsRaw.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f4ab54e-46bf-4113-b4d7-e715bc24d83e",
+      "name": "Build No-Recipients Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        528,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WF2_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "report_date",
+              "displayName": "report_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "order_count",
+              "displayName": "order_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "recipients",
+              "displayName": "recipients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "917da267-0be8-4a4e-b6f7-1890e87de5b2",
+      "name": "Log No Recipients",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        -128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "vf1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "vf2",
+              "name": "report_date",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "vf3",
+              "name": "order_count",
+              "value": "0",
+              "type": "string"
+            },
+            {
+              "id": "vf4",
+              "name": "recipients",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "vf5",
+              "name": "status",
+              "value": "FAILED_MALFORMED_RESPONSE",
+              "type": "string"
+            },
+            {
+              "id": "vf6",
+              "name": "error_message",
+              "value": "={{ $json.validationError || \"Toast API response failed validation.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "52a7113e-2b36-4d24-b0a1-d12e2262b79f",
+      "name": "Build Validation-Fail Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        48,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WF2_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "report_date",
+              "displayName": "report_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "order_count",
+              "displayName": "order_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "recipients",
+              "displayName": "recipients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "cdadaf84-b187-41c3-826f-165afad9a663",
+      "name": "Log Validation Fail",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pf1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "pf2",
+              "name": "report_date",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "pf3",
+              "name": "order_count",
+              "value": "0",
+              "type": "string"
+            },
+            {
+              "id": "pf4",
+              "name": "recipients",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "pf5",
+              "name": "status",
+              "value": "FAILED_TOAST_API",
+              "type": "string"
+            },
+            {
+              "id": "pf6",
+              "name": "error_message",
+              "value": "={{ ($json[\"error\"] || {}).message || \"Toast order retrieval failed.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1ef6d49-efdc-4c13-b1f6-576d8aaeb1f8",
+      "name": "Build API-Fail Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -496,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WF2_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "report_date",
+              "displayName": "report_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "order_count",
+              "displayName": "order_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "recipients",
+              "displayName": "recipients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "459f3d18-b378-4138-9ba9-1dc03e19500c",
+      "name": "Log API Fail",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -256,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "WF2 Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WF2 Configuration": {
+      "main": [
+        [
+          {
+            "node": "Toast Authentication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Toast Authentication": {
+      "main": [
+        [
+          {
+            "node": "Auth Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Auth-Fail Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Auth-Fail Row": {
+      "main": [
+        [
+          {
+            "node": "Log Auth Fail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Get Scheduled Orders",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Auth-Fail Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scheduled Orders": {
+      "main": [
+        [
+          {
+            "node": "Validate Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build API-Fail Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Response": {
+      "main": [
+        [
+          {
+            "node": "Response Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response Valid?": {
+      "main": [
+        [
+          {
+            "node": "Build Email Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Validation-Fail Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Recipients Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recipients Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build No-Recipients Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Build Success Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Email-Fail Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Success Row": {
+      "main": [
+        [
+          {
+            "node": "Log Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email-Fail Row": {
+      "main": [
+        [
+          {
+            "node": "Log Email Fail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build No-Recipients Row": {
+      "main": [
+        [
+          {
+            "node": "Log No Recipients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Validation-Fail Row": {
+      "main": [
+        [
+          {
+            "node": "Log Validation Fail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build API-Fail Row": {
+      "main": [
+        [
+          {
+            "node": "Log API Fail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8d5052b9-e444-45e8-bbb0-7e1f50739cc3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7dffb1e111982192eaa7f5e696619cae8f54529adb5ededf2cd214fc586e41f1"
+  },
+  "nodeGroups": [],
+  "id": "H7VSy54L8YpP2i83",
+  "tags": []
+}

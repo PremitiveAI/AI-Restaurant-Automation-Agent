@@ -1,0 +1,877 @@
+{
+  "name": "WF1 - Gmail to Google Drive",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 15,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "has:attachment",
+          "readStatus": "unread"
+        },
+        "options": {
+          "dataPropertyAttachmentsPrefixName": "attachment_",
+          "downloadAttachments": true
+        }
+      },
+      "id": "90738585-b0dc-4b81-aaac-d055f51535c7",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -224,
+        96
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "bM60U4haSryvYP9Y",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA",
+          "mode": "list",
+          "cachedResultName": "Hotel Records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1820270237,
+          "mode": "list",
+          "cachedResultName": "WF1_ProcessedAttachments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA/edit#gid=1820270237"
+        },
+        "options": {}
+      },
+      "id": "a54047cc-d9d6-47ad-b636-af89ba352088",
+      "name": "Read Processed Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  const json = item.json || {};\n  const binary = item.binary || json.binary || {};\n  const messageId = json.id || json.messageId || \"\";\n  let fromRaw = json.from || json.From || (json.headers && json.headers.from) || \"\";\n  let fromStr = \"\";\n  if (typeof fromRaw === \"string\") fromStr = fromRaw;\n  else if (fromRaw && typeof fromRaw === \"object\") {\n    if (fromRaw.text) fromStr = String(fromRaw.text);\n    else if (fromRaw.address) fromStr = String(fromRaw.address);\n    else if (Array.isArray(fromRaw.value) && fromRaw.value[0]) fromStr = String(fromRaw.value[0].address || fromRaw.value[0].name || \"\");\n  }\n  const emailMatch = String(fromStr).match(/[\\w.+-]+@[\\w.-]+\\.[\\w.-]+/);\n  const email = emailMatch ? emailMatch[0] : (fromStr || \"unknown\");\n  const senderSafe = (email || \"unknown\").replace(/[^a-zA-Z0-9]+/g, \"-\").replace(/^-+|-+$/g, \"\").slice(0, 40) || \"unknown\";\n  let dateStr = json.date || (json.headers && json.headers.date) || \"\";\n  let d = new Date(dateStr);\n  if (isNaN(d.getTime())) d = new Date();\n  const yyyy = d.getFullYear();\n  const mm = String(d.getMonth() + 1).padStart(2, \"0\");\n  const dd = String(d.getDate()).padStart(2, \"0\");\n  const dateFmt = yyyy + \"-\" + mm + \"-\" + dd;\n  const binKeys = Object.keys(binary);\n  for (const binKey of binKeys) {\n    const b = binary[binKey];\n    const originalName = (b && b.fileName) || \"attachment\";\n    const lower = String(originalName).toLowerCase();\n    let docType = \"Unknown\";\n    if (lower.indexOf(\"invoice\") !== -1 || lower.indexOf(\"inv-\") !== -1) docType = \"Invoice\";\n    else if (lower.indexOf(\"receipt\") !== -1 || lower.indexOf(\"rcpt\") !== -1) docType = \"Receipt\";\n    const newName = dateFmt + \"_\" + docType + \"_\" + senderSafe + \"_\" + originalName;\n    const key = messageId + \"_\" + originalName;\n    results.push({\n      json: {\n        key: key,\n        messageId: messageId,\n        sender: email,\n        emailDate: dateFmt,\n        subject: json.subject || \"\",\n        originalName: originalName,\n        docType: docType,\n        newName: newName,\n      },\n      binary: { data: b },\n    });\n  }\n}\nreturn results;"
+      },
+      "id": "c4cacae6-ce5f-4921-aaa2-666bf68a4be8",
+      "name": "Split & Classify Attachments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let processedRows = [];\ntry { processedRows = $(\"Read Processed Log\").all(); } catch (e) { processedRows = []; }\nconst seen = new Set();\nfor (const r of processedRows) {\n  const k = r && r.json ? r.json.key : undefined;\n  if (k !== undefined && k !== null && String(k).length > 0) seen.add(String(k));\n}\nconst out = [];\nfor (const item of $input.all()) {\n  const key = String((item.json && item.json.key) || \"\");\n  if (key.length === 0) continue;\n  if (!seen.has(key)) {\n    seen.add(key);\n    out.push(item);\n  }\n}\nreturn out;"
+      },
+      "id": "510ca502-5ebf-4eae-af1a-4c52bf0daa6f",
+      "name": "Filter Duplicates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.docType }}",
+                    "rightValue": "Invoice",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Invoice"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.docType }}",
+                    "rightValue": "Receipt",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Receipt"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Unknown"
+        }
+      },
+      "id": "2df78314-2a4b-48d4-b894-c39d6bcafdef",
+      "name": "Route by Doc Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.newName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "root",
+          "mode": "list",
+          "cachedResultName": "/ (Root folder)",
+          "cachedResultUrl": "https://drive.google.com/drive"
+        },
+        "options": {
+          "simplifyOutput": false
+        }
+      },
+      "id": "199686b6-9966-461f-9466-062d840f39db",
+      "name": "Upload Invoice",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "33xdKht4URiyMMyZ",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "key",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.key }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "message_id",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.messageId }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "sender",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.sender }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "original_name",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.originalName }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "new_name",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.newName }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "doc_type",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.docType }}",
+              "type": "string"
+            },
+            {
+              "id": "a8",
+              "name": "drive_file_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a9",
+              "name": "drive_link",
+              "value": "={{ $json.webViewLink || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "a10",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "a11",
+              "name": "error",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "35f475fc-de5e-4742-bc5f-3f5475324b9d",
+      "name": "Build Success Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA",
+          "mode": "list",
+          "cachedResultName": "Hotel Records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1820270237,
+          "mode": "list",
+          "cachedResultName": "WF1_ProcessedAttachments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA/edit#gid=1820270237"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "sender",
+              "displayName": "sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "original_name",
+              "displayName": "original_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "new_name",
+              "displayName": "new_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "doc_type",
+              "displayName": "doc_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "drive_file_id",
+              "displayName": "drive_file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "drive_link",
+              "displayName": "drive_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "9927eb6c-8f7d-474f-b660-48ae23db1b77",
+      "name": "Log Success",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        192
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "key",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.key }}",
+              "type": "string"
+            },
+            {
+              "id": "b3",
+              "name": "message_id",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.messageId }}",
+              "type": "string"
+            },
+            {
+              "id": "b4",
+              "name": "sender",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.sender }}",
+              "type": "string"
+            },
+            {
+              "id": "b5",
+              "name": "original_name",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.originalName }}",
+              "type": "string"
+            },
+            {
+              "id": "b6",
+              "name": "new_name",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.newName }}",
+              "type": "string"
+            },
+            {
+              "id": "b7",
+              "name": "doc_type",
+              "value": "={{ $(\"Split & Classify Attachments\").item.json.docType }}",
+              "type": "string"
+            },
+            {
+              "id": "b8",
+              "name": "drive_file_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b9",
+              "name": "drive_link",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b10",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "b11",
+              "name": "error",
+              "value": "={{ $json.error && $json.error.message ? $json.error.message : \"Upload failed\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3dabece6-263d-41fe-8faf-2656b85a2560",
+      "name": "Build Failure Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA",
+          "mode": "list",
+          "cachedResultName": "Hotel Records",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kk_vlshHbeTqOvpA-e0ZtZo6JMeI4rsFgYxz3tbrWfA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "WF1LOG_Fail",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "sender",
+              "displayName": "sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "original_name",
+              "displayName": "original_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "new_name",
+              "displayName": "new_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "doc_type",
+              "displayName": "doc_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "drive_file_id",
+              "displayName": "drive_file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "drive_link",
+              "displayName": "drive_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "e47b3b8b-97b2-4611-b34b-2f1d891b7688",
+      "name": "Log Failure",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        384
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VUcqWknmAwyKwQUB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.newName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "root",
+          "mode": "list",
+          "cachedResultName": "/ (Root folder)",
+          "cachedResultUrl": "https://drive.google.com/drive"
+        },
+        "options": {
+          "simplifyOutput": false
+        }
+      },
+      "id": "5e63506d-b6c8-47ff-9a00-acb631b7d6b7",
+      "name": "Upload Receipt",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        672,
+        240
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "33xdKht4URiyMMyZ",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.newName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "root",
+          "mode": "list",
+          "cachedResultName": "/ (Root folder)",
+          "cachedResultUrl": "https://drive.google.com/drive"
+        },
+        "options": {
+          "simplifyOutput": false
+        }
+      },
+      "id": "b10fe16c-f13c-4dc2-bd02-b01feebe4dd5",
+      "name": "Upload Unknown",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        672,
+        480
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "33xdKht4URiyMMyZ",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Processed Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split & Classify Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split & Classify Attachments": {
+      "main": [
+        [
+          {
+            "node": "Filter Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Route by Doc Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Doc Type": {
+      "main": [
+        [
+          {
+            "node": "Upload Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Unknown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Invoice": {
+      "main": [
+        [
+          {
+            "node": "Build Success Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Success Row": {
+      "main": [
+        [
+          {
+            "node": "Log Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure Row": {
+      "main": [
+        [
+          {
+            "node": "Log Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Receipt": {
+      "main": [
+        [
+          {
+            "node": "Build Success Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Unknown": {
+      "main": [
+        [
+          {
+            "node": "Build Success Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "945e0e34-eea9-4d4a-9742-230052dfdbec",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7dffb1e111982192eaa7f5e696619cae8f54529adb5ededf2cd214fc586e41f1"
+  },
+  "nodeGroups": [],
+  "id": "EFWESH6dGo74EjZj",
+  "tags": []
+}

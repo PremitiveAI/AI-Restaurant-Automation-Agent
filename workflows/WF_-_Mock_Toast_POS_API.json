@@ -1,0 +1,259 @@
+{
+  "name": "WF - Mock Toast POS API",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "mock-toast/restaurants",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "4182eadd-7197-48cb-a41c-bef039cea3f8",
+      "name": "GET /mock-toast/restaurants",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4e130421-dcab-4b39-91b6-8025fef71abc"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===========================================================================\n// MOCK TOAST POS API - single router + in-memory data store.\n// To add an endpoint: register a new static Webhook (path mock-toast/<name>,\n// responseMode = 'Using Respond to Webhook Node'), wire it into this node,\n// then add a matching branch below.\n// ===========================================================================\n\nconst item = $input.first().json;\nconst url = String(item.webhookUrl || '');\nconst query = item.query || {};\n\n// Derive the endpoint segment(s) that follow /mock-toast/ in the request URL.\nlet endpoint = '';\nconst marker = '/mock-toast/';\nconst idx = url.indexOf(marker);\nif (idx !== -1) {\n  endpoint = url\n    .substring(idx + marker.length)\n    .split('?')[0]\n    .replace(/^\\/+/, '')\n    .replace(/\\/+$/, '')\n    .toLowerCase();\n}\n\n// --------------------------------------------------------------------------\n// MOCK DATA - edit the values below to change what the API returns.\n// --------------------------------------------------------------------------\nconst RESTAURANT = {\n  guid: 'demo-restaurant-001',\n  name: 'Demo Restaurant',\n  location: 'Mumbai',\n  timezone: 'Asia/Kolkata',\n  currency: 'INR',\n  status: 'ACTIVE',\n};\n\nconst today = new Date().toISOString().slice(0, 10);\n\n// Toast-shaped orders (what WF2 consumes): 2 APPROVED + 1 VOIDED.\n// Each order carries checks[].selections[] and checks[].totalAmount, matching\n// the fields WF2's \"Build Email Dashboard\" reads.\nconst ORDERS = [\n  {\n    guid: 'ord-1001',\n    displayNumber: 'A-1001',\n    restaurantGuid: RESTAURANT.guid,\n    openedDate: today + 'T09:15:00.000+05:30',\n    createdDate: today + 'T09:15:00.000+05:30',\n    diningOption: 'DINE_IN',\n    approvalStatus: 'APPROVED',\n    deleted: false,\n    voided: false,\n    checks: [\n      {\n        totalAmount: 850.0,\n        selections: [\n          { itemName: 'Paneer Butter Masala', quantity: 1, price: 320.0 },\n          { itemName: 'Butter Naan', quantity: 4, price: 240.0 },\n          { itemName: 'Masala Chai', quantity: 2, price: 290.0 },\n        ],\n      },\n    ],\n  },\n  {\n    guid: 'ord-1002',\n    displayNumber: 'A-1002',\n    restaurantGuid: RESTAURANT.guid,\n    openedDate: today + 'T13:40:00.000+05:30',\n    createdDate: today + 'T13:40:00.000+05:30',\n    diningOption: 'TAKE_OUT',\n    approvalStatus: 'APPROVED',\n    deleted: false,\n    voided: false,\n    checks: [\n      {\n        totalAmount: 1240.0,\n        selections: [\n          { itemName: 'Chicken Biryani', quantity: 2, price: 760.0 },\n          { itemName: 'Garlic Naan', quantity: 2, price: 140.0 },\n          { itemName: 'Gulab Jamun', quantity: 2, price: 340.0 },\n        ],\n      },\n    ],\n  },\n  {\n    guid: 'ord-1003',\n    displayNumber: 'A-1003',\n    restaurantGuid: RESTAURANT.guid,\n    openedDate: today + 'T18:05:00.000+05:30',\n    createdDate: today + 'T18:05:00.000+05:30',\n    diningOption: 'DELIVERY',\n    approvalStatus: 'VOIDED',\n    deleted: false,\n    voided: true,\n    checks: [\n      {\n        totalAmount: 540.0,\n        selections: [\n          { itemName: 'Masala Dosa', quantity: 2, price: 440.0 },\n          { itemName: 'Masala Chai', quantity: 2, price: 100.0 },\n        ],\n      },\n    ],\n  },\n];\n\n// Menus: realistic Indian restaurant items. Edit / add entries freely.\nconst MENUS = [\n  {\n    menuId: 'menu-main',\n    menuName: 'Main Course',\n    items: [\n      { itemId: 'itm-01', itemName: 'Paneer Butter Masala', price: 320.0, availability: true },\n      { itemId: 'itm-02', itemName: 'Chicken Biryani', price: 380.0, availability: true },\n      { itemId: 'itm-03', itemName: 'Masala Dosa', price: 220.0, availability: true },\n      { itemId: 'itm-04', itemName: 'Dal Makhani', price: 260.0, availability: false },\n    ],\n  },\n  {\n    menuId: 'menu-breads',\n    menuName: 'Breads',\n    items: [\n      { itemId: 'itm-05', itemName: 'Butter Naan', price: 60.0, availability: true },\n      { itemId: 'itm-06', itemName: 'Garlic Naan', price: 70.0, availability: true },\n    ],\n  },\n  {\n    menuId: 'menu-bev-dessert',\n    menuName: 'Beverages & Desserts',\n    items: [\n      { itemId: 'itm-09', itemName: 'Masala Chai', price: 50.0, availability: true },\n      { itemId: 'itm-10', itemName: 'Gulab Jamun', price: 90.0, availability: true },\n    ],\n  },\n];\n\n// --------------------------------------------------------------------------\n// Helpers\n// --------------------------------------------------------------------------\nfunction respond(statusCode, body) {\n  return [{ json: { statusCode, body } }];\n}\n\nfunction orderTotal(o) {\n  return (o.checks || []).reduce(function (s, c) { return s + (c.totalAmount || 0); }, 0);\n}\n\nconst liveOrders = ORDERS.filter(function (o) { return !o.deleted && !o.voided; });\nconst voidedOrders = ORDERS.filter(function (o) { return o.deleted || o.voided; });\nconst totalSales = liveOrders.reduce(function (s, o) { return s + orderTotal(o); }, 0);\n\n// --------------------------------------------------------------------------\n// Routing (startsWith / includes so nested Toast paths also match)\n// --------------------------------------------------------------------------\nif (endpoint.indexOf('authentication') !== -1 || endpoint.indexOf('login') !== -1) {\n  // Toast-style login response: WF2 reads token.accessToken.\n  return respond(200, {\n    token: {\n      tokenType: 'Bearer',\n      accessToken: 'mock-toast-access-token-' + Date.now(),\n      expiresIn: 86400,\n      scope: 'orders:read menus:read restaurants:read',\n    },\n  });\n}\n\nif (endpoint.indexOf('orders') === 0) {\n  // Both /orders and /orders/v2/orders land here. Toast-shaped list.\n  return respond(200, {\n    restaurantGuid: RESTAURANT.guid,\n    currency: RESTAURANT.currency,\n    count: ORDERS.length,\n    orders: ORDERS,\n  });\n}\n\nif (endpoint.indexOf('restaurants') === 0) {\n  const guid = query.guid;\n  if (!guid) {\n    return respond(400, {\n      error: 'Missing restaurant GUID',\n      message: 'Provide the restaurant GUID as a query parameter, e.g. ?guid=demo-restaurant-001',\n    });\n  }\n  if (guid !== RESTAURANT.guid) {\n    return respond(400, {\n      error: 'Invalid restaurant GUID',\n      provided: guid,\n      expected: RESTAURANT.guid,\n    });\n  }\n  return respond(200, {\n    guid: RESTAURANT.guid,\n    name: RESTAURANT.name,\n    location: RESTAURANT.location,\n    timezone: RESTAURANT.timezone,\n    status: RESTAURANT.status,\n  });\n}\n\nif (endpoint.indexOf('sales') === 0) {\n  return respond(200, {\n    restaurantGuid: RESTAURANT.guid,\n    date: today,\n    currency: RESTAURANT.currency,\n    totalSales: totalSales,\n    completedOrderCount: liveOrders.length,\n    cancelledOrderCount: voidedOrders.length,\n  });\n}\n\nif (endpoint.indexOf('menus') === 0) {\n  return respond(200, {\n    restaurantGuid: RESTAURANT.guid,\n    currency: RESTAURANT.currency,\n    menus: MENUS,\n  });\n}\n\nif (endpoint.indexOf('health') === 0) {\n  return respond(200, {\n    status: 'ok',\n    service: 'mock-toast-api',\n    timestamp: new Date().toISOString(),\n  });\n}\n\nreturn respond(404, {\n  error: 'Endpoint not found',\n  availableEndpoints: [\n    '/restaurants/{restaurantGuid}',\n    '/orders',\n    '/orders/v2/orders',\n    '/sales',\n    '/menus',\n    '/health',\n    '/authentication/v1/authentication/login',\n  ],\n});"
+      },
+      "id": "b2f7062d-cd95-4671-99d7-843e8bef4289",
+      "name": "Mock Toast Router",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "path": "mock-toast/orders",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cfdec54c-94cc-49f5-a7de-bd426b4364fd",
+      "name": "GET /mock-toast/orders",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        208
+      ],
+      "webhookId": "3b8f9fc8-48c5-4ed9-adaa-18a02c51677b"
+    },
+    {
+      "parameters": {
+        "path": "mock-toast/orders/v2/orders",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "4b6196f4-5bd6-4250-bf0f-5d46c32e61d5",
+      "name": "GET /mock-toast/orders/v2/orders",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        960
+      ],
+      "webhookId": "30fd26cf-8b01-4e20-8629-7f3c81680c9a"
+    },
+    {
+      "parameters": {
+        "path": "mock-toast/sales",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7c8d952a-1f4f-4c19-92dc-89a9f3730834",
+      "name": "GET /mock-toast/sales",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        384
+      ],
+      "webhookId": "c55ffafb-d3a0-4646-a551-a526f14f836e"
+    },
+    {
+      "parameters": {
+        "path": "mock-toast/menus",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "18af2616-471c-41f3-b4f7-0cf3af58078b",
+      "name": "GET /mock-toast/menus",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        576
+      ],
+      "webhookId": "dbde53ef-f5ca-41ae-b461-25c3b4b08d55"
+    },
+    {
+      "parameters": {
+        "path": "mock-toast/health",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "4115a725-8eeb-4811-b677-6cc68d59e06b",
+      "name": "GET /mock-toast/health",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        768
+      ],
+      "webhookId": "e2fb5f3f-278d-48bd-8d7d-bc1b958e1ee1"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mock-toast/authentication/v1/authentication/login",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e427d8c1-22ba-4cc5-a8e7-97ad770cb6a7",
+      "name": "POST /mock-toast/authentication/login",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        1152
+      ],
+      "webhookId": "71945b7a-e7cd-4719-be87-aa9d7edab17d"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "68e53748-d224-4c43-936f-a276f097f998",
+      "name": "Respond to Client",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        384
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GET /mock-toast/restaurants": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Toast Router": {
+      "main": [
+        [
+          {
+            "node": "Respond to Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /mock-toast/orders": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /mock-toast/orders/v2/orders": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /mock-toast/sales": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /mock-toast/menus": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /mock-toast/health": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /mock-toast/authentication/login": {
+      "main": [
+        [
+          {
+            "node": "Mock Toast Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b1f36dde-a185-4e8b-9db5-b4cdd029d2d5",
+  "meta": {
+    "instanceId": "7dffb1e111982192eaa7f5e696619cae8f54529adb5ededf2cd214fc586e41f1"
+  },
+  "nodeGroups": [],
+  "id": "Wvak950hOufcWyEd",
+  "tags": []
+}
