@@ -5,12 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Restaurant Automation — n8n workflows for busy restaurants</title>
 <meta name="description" content="Two n8n workflows that auto-file invoices from Gmail to Google Drive, and email a daily sales dashboard from Toast POS.">
+
+<!-- Social preview -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Restaurant Automation — n8n workflows for busy restaurants">
+<meta property="og:description" content="Auto-file invoices from Gmail to Google Drive, and email a daily sales dashboard from Toast POS — fully automated.">
+<meta property="og:url" content="https://github.com/PremitiveAI/AI-Restaurant-Automation-Agent">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Restaurant Automation — n8n workflows for busy restaurants">
+<meta name="twitter:description" content="Two small robots that do a restaurant manager's most boring paperwork, automatically.">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍽️</text></svg>">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
+
+  <nav class="topnav">
+    <div class="wrap topnav-inner">
+      <a class="brand" href="#top">🍽️ Restaurant Automation</a>
+      <div class="topnav-links">
+        <a href="#how-it-works">How it works</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#deploy">Deploy</a>
+        <a class="btn small ghost" href="https://github.com/PremitiveAI/AI-Restaurant-Automation-Agent" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
   <div class="wrap">
-    <header class="hero">
-      <span class="tag">Built with n8n</span>
+    <header class="hero" id="top">
+      <span class="tag">Built with n8n · Open source</span>
       <h1>Restaurant Automation</h1>
       <p class="lede">
         Two small robots that do a restaurant manager's most boring
@@ -18,8 +42,16 @@
         automatically, every day, forever.
       </p>
       <div class="cta-row">
-        <a class="btn primary" href="https://github.com/" target="_blank" rel="noopener">View on GitHub</a>
-        <a class="btn ghost" href="#how-it-works">See how it works</a>
+        <a class="btn primary" href="https://github.com/PremitiveAI/AI-Restaurant-Automation-Agent" target="_blank" rel="noopener">
+          View on GitHub
+        </a>
+        <a class="btn ghost" href="#how-it-works">See how it works ↓</a>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><strong>2</strong><span>Automated workflows</span></div>
+        <div class="stat"><strong>15 min</strong><span>Inbox check interval</span></div>
+        <div class="stat"><strong>0</strong><span>Manual steps per day</span></div>
       </div>
     </header>
 
@@ -98,7 +130,33 @@ Toast POS API ──▶ WF2 (auth, fetch, build report) ──▶ Email + Sheet 
         <a href="../README.md">README</a>. Workflow files live in
         <code>/workflows</code>, detailed docs in <code>/docs</code>.
       </p>
+      <div class="footer-support">
+        <p>
+          <strong>Questions or need support?</strong><br>
+          Visit the project on
+          <a href="https://github.com/PremitiveAI/AI-Restaurant-Automation-Agent" target="_blank" rel="noopener noreferrer">GitHub</a>
+          to report issues, suggest improvements, or connect with other users.
+        </p>
+        <p class="footer-meta">
+          Built with <a href="https://n8n.io" target="_blank" rel="noopener">n8n</a>
+          · Open source
+          · <a href="https://github.com/PremitiveAI/AI-Restaurant-Automation-Agent/archive/refs/heads/main.zip" download>Download source code</a>
+        </p>
+      </div>
     </footer>
   </div>
+
+  <script>
+    // Smooth scroll for in-page anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        var target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+          e.preventDefault();
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  </script>
 </body>
 </html>
